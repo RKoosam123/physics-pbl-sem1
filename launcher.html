@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Water Balloon Launcher</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; background: #fff; color: #222; margin: 0; }
+  .page { max-width: 960px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 24px; margin: 8px 0 4px; }
+  h2 { font-size: 18px; margin: 0 0 8px; }
+  p.sub { margin: 0 0 12px; color: #555; }
+  canvas { width: 100%; height: auto; border: 1px solid #999; display: block; cursor: default; }
+  .box { border: 1px solid #ccc; padding: 12px; margin-top: 12px; }
+  .row { margin: 8px 0; }
+  label { display: inline-block; width: 195px; }
+  input[type=number] { width: 80px; padding: 3px; }
+  input[type=range] { width: 220px; vertical-align: middle; }
+  button { padding: 5px 12px; margin-right: 6px; cursor: pointer; }
+  .cols { display: flex; gap: 12px; flex-wrap: wrap; }
+  .cols .box { flex: 1; min-width: 280px; }
+  .answer { font-size: 18px; font-weight: bold; margin: 8px 0; }
+  .note { color: #666; font-size: 14px; }
+  #result { margin-top: 6px; font-weight: bold; min-height: 20px; }
+  .deriv p { margin: 4px 0 4px 20px; font-family: "Times New Roman", serif; font-size: 18px; }
+  .deriv h3 { font-size: 16px; margin: 12px 0 4px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<h1>Water Balloon Launcher</h1>
+<p class="sub">Rohan Koosam and Srirugneth Gurram</p>
+
+<canvas id="cv" width="960" height="420"></canvas>
+<div id="result"></div>
+<p class="note">Drag the sled down the rail to pull back, or type a number below.</p>
+
+<div class="box">
+  <h2>Launcher settings</h2>
+  <div class="row"><label for="k">Spring constant k (N/m)</label><input type="number" id="k" step="0.01" min="0" placeholder="enter k"></div>
+  <div class="row"><label for="m">Balloon mass m (kg)</label><input type="number" id="m" step="0.001" min="0" placeholder="enter m"></div>
+  <div class="row"><label for="dxRange">Pullback Δx (m)</label>
+    <input type="range" id="dxRange" min="0" max="2" step="0.01" value="1">
+    <input type="number" id="dx" min="0" max="2" step="0.01" value="1"></div>
+  <div class="row"><label for="thRange">Angle θ (degrees)</label>
+    <input type="range" id="thRange" min="10" max="80" step="1" value="45">
+    <input type="number" id="th" min="10" max="80" step="1" value="45">
+    <button id="set45">45°</button></div>
+  <div class="row">
+    <button id="run">Run</button>
+    <button id="reset">Reset</button>
+  </div>
+  <div class="row" id="numbers"></div>
+</div>
+
+<div class="cols">
+  <div class="box">
+    <h2>Pullback for a target (45°)</h2>
+    <div class="row"><label for="target">Target distance R (m)</label><input type="number" id="target" step="0.01" min="0"></div>
+    <div class="answer" id="targetAns"></div>
+    <div class="note" id="targetWork"></div>
+    <div class="row"><button id="load">Load into launcher</button></div>
+  </div>
+
+  <div class="box">
+    <h2>Find k from a test launch</h2>
+    <div class="row"><label for="fdx">Pullback Δx (m)</label><input type="number" id="fdx" step="0.01" min="0"></div>
+    <div class="row"><label for="fth">Angle θ (degrees)</label><input type="number" id="fth" step="1" value="45"></div>
+    <div class="row"><label for="fm">Balloon mass m (kg)</label><input type="number" id="fm" step="0.001" min="0"></div>
+    <div class="row"><label for="fr">Landing distance R (m)</label><input type="number" id="fr" step="0.01" min="0"></div>
+    <div class="answer" id="kAns"></div>
+    <div class="note" id="kWork"></div>
+    <div class="row"><button id="useK">Use this k</button></div>
+  </div>
+</div>
+
+<div class="box deriv">
+  <h2>Semester 1 PBL Equation Derivation</h2>
+  <h3>1. Launch components</h3>
+  <p>v<sub>x0</sub> = v<sub>0</sub> cos θ &nbsp;&nbsp; v<sub>y0</sub> = v<sub>0</sub> sin θ</p>
+  <h3>2. Air time</h3>
+  <p>y = y<sub>0</sub> + v<sub>y0</sub>t + ½a<sub>y</sub>t²</p>
+  <p>0 = v<sub>y0</sub>t + ½a<sub>y</sub>t², with a<sub>y</sub> = −g</p>
+  <p>0 = t(v<sub>y0</sub> − ½gt)</p>
+  <p>t = 2v<sub>y0</sub> / g, so t = 2v<sub>0</sub> sin θ / g</p>
+  <h3>3. Range (horizontal motion)</h3>
+  <p>x = x<sub>0</sub> + v<sub>x0</sub>t + ½a<sub>x</sub>t², with a<sub>x</sub> = 0</p>
+  <p>R = v<sub>x0</sub>t</p>
+  <p>R = (v<sub>0</sub> cos θ)(2v<sub>0</sub> sin θ / g), so R = 2v<sub>0</sub>² sin θ cos θ / g</p>
+  <p>θ = 45° (our constant), so R = v<sub>0</sub>² / g</p>
+  <h3>4. Energy</h3>
+  <p>U<sub>si</sub> + K<sub>i</sub> = U<sub>sf</sub> + K<sub>f</sub></p>
+  <p>U<sub>si</sub> = ½k(Δx)², K<sub>i</sub> = 0, U<sub>sf</sub> = 0, K<sub>f</sub> = ½mv<sub>0</sub>²</p>
+  <p>½k(Δx)² = ½mv<sub>0</sub>², so v<sub>0</sub>² = k(Δx)² / m</p>
+  <p>R = k(Δx)² / mg, so <b>Δx = √(mgR / k)</b></p>
+  <p style="font-family: Arial; font-size: 15px;">Pull back Δx meters at 45° to launch R meters.</p>
+</div>
+
+</div>
+
+<script>
+// ---------- setup ----------
+var g = 9.8;
+var canvas = document.getElementById("cv");
+var ctx = canvas.getContext("2d");
+var W = canvas.width, H = canvas.height;
+var groundY = H - 60;
+
+var k = null, m = null, dx = 1, theta = 45;
+var target = null;
+
+// launcher drawing sizes (pixels)
+var footX = 40;        // bottom of the rail
+var railLen = 200;     // rail length on screen
+var restS = 185;       // sled rest spot (distance along rail from the foot)
+var pxPerMeter = 80;   // how far the sled moves on screen per meter of pullback
+
+// animation state
+var state = "idle";    // idle, release, flight, splash
+var t = 0, sledPull = 1;
+var shot = null;       // numbers for the current launch
+var drops = [], pieces = [], puddles = [];
+var dragging = false;
+
+function el(id) { return document.getElementById(id); }
+function rad(d) { return d * Math.PI / 180; }
+
+// ---------- physics ----------
+function launchSpeed() { return dx * Math.sqrt(k / m); }
+function rangeOf(v, th) { return 2 * v * v * Math.sin(rad(th)) * Math.cos(rad(th)) / g; }
+function haveKM() { return k > 0 && m > 0; }
+
+// ---------- launcher geometry ----------
+function railDir() { return { x: Math.cos(rad(theta)), y: -Math.sin(rad(theta)) }; }
+function railPoint(s) { var d = railDir(); return { x: footX + d.x * s, y: groundY - 12 + d.y * s }; }
+function tip() { return railPoint(railLen); }
+
+// field scale: fits the predicted landing and the target on screen
+function fieldScale() {
+  var far = 10;
+  if (haveKM()) far = Math.max(far, rangeOf(launchSpeed(), theta) * 1.15);
+  if (target) far = Math.max(far, target * 1.15);
+  puddles.forEach(function (p) { far = Math.max(far, p.x * 1.1); });
+  return (W - tip().x - 30) / far;
+}
+
+// screen position of the balloon at (x, y) meters
+function toScreen(x, y, sc, R) {
+  var lift = groundY - tip().y;
+  return { x: tip().x + x * sc, y: groundY - y * sc - lift * Math.max(0, 1 - x / R) };
+}
+
+// ---------- drawing ----------
+function drawLauncher() {
+  var d = railDir();
+  var top = tip();
+  ctx.lineCap = "butt";
+
+  // base
+  ctx.fillStyle = "#c8a06a";
+  ctx.fillRect(footX - 20, groundY - 12, top.x - footX + 60, 12);
+
+  // back post (under the top of the rail) and front post
+  ctx.fillStyle = "#d9b47e";
+  var backX = top.x + 4;
+  ctx.fillRect(backX, top.y + 4, 12, groundY - 12 - top.y - 4);
+  var mid = railPoint(railLen * 0.55);
+  ctx.fillRect(mid.x + 4, mid.y + 6, 10, groundY - 12 - mid.y - 6);
+
+  // rail
+  ctx.strokeStyle = "#b8894f";
+  ctx.lineWidth = 12;
+  ctx.beginPath(); ctx.moveTo(footX, groundY - 12); ctx.lineTo(top.x, top.y); ctx.stroke();
+
+  // pullback markings every 0.1 m
+  ctx.strokeStyle = "#333";
+  ctx.lineWidth = 1;
+  for (var i = 0; i <= 20; i++) {
+    var p = railPoint(restS - i * 0.1 * pxPerMeter);
+    ctx.beginPath(); ctx.moveTo(p.x - d.y * 4, p.y + d.x * 4); ctx.lineTo(p.x + d.y * 4, p.y - d.x * 4); ctx.stroke();
+  }
+
+  // crossbar at the top
+  ctx.fillStyle = "#8a6334";
+  ctx.fillRect(top.x - 8, top.y - 8, 16, 10);
+
+  // sled
+  var s = restS - sledPull * pxPerMeter;
+  var sp = railPoint(s);
+
+  // green straps from crossbar to sled
+  ctx.strokeStyle = "#2bb24c";
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(top.x, top.y - 4); ctx.lineTo(sp.x, sp.y - 6); ctx.stroke();
+
+  ctx.save();
+  ctx.translate(sp.x, sp.y);
+  ctx.rotate(-rad(theta));
+  ctx.fillStyle = "#7a5a33";
+  ctx.fillRect(-12, -14, 24, 8);
+  ctx.restore();
+
+  // balloon on the sled (only before it launches)
+  if (state === "idle" || state === "release") {
+    var b = railPoint(s);
+    drawBalloon(b.x + d.y * 20, b.y - d.x * 20);
+  }
+
+  // angle label
+  ctx.fillStyle = "#000";
+  ctx.font = "14px Arial";
+  ctx.fillText("θ = " + theta + "°", footX + 30, groundY - 18);
+  ctx.fillText("Δx = " + sledPull.toFixed(2) + " m", footX - 20, groundY + 30);
+}
+
+function drawBalloon(x, y) {
+  ctx.fillStyle = "#e8394a";
+  ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.6)";
+  ctx.beginPath(); ctx.arc(x - 3, y - 3, 2.5, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawField(sc, R) {
+  // sky and grass
+  ctx.fillStyle = "#cfe8ff"; ctx.fillRect(0, 0, W, groundY);
+  ctx.fillStyle = "#5cab4f"; ctx.fillRect(0, groundY, W, H - groundY);
+
+  // distance marks
+  var steps = [1, 2, 5, 10, 20, 50, 100], step = 100;
+  for (var n = steps.length - 1; n >= 0; n--) { if (steps[n] * sc >= 50) step = steps[n]; }
+  ctx.fillStyle = "#fff"; ctx.strokeStyle = "#fff"; ctx.font = "12px Arial"; ctx.lineWidth = 1;
+  for (var d = step; tip().x + d * sc < W - 10; d += step) {
+    var x = tip().x + d * sc;
+    ctx.beginPath(); ctx.moveTo(x, groundY); ctx.lineTo(x, groundY + 8); ctx.stroke();
+    ctx.fillText(d + " m", x - 10, groundY + 22);
+  }
+
+  // target flag
+  if (target) {
+    var tx = tip().x + target * sc;
+    ctx.strokeStyle = "#000"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(tx, groundY); ctx.lineTo(tx, groundY - 45); ctx.stroke();
+    ctx.fillStyle = "#e33";
+    ctx.beginPath(); ctx.moveTo(tx, groundY - 45); ctx.lineTo(tx + 22, groundY - 39); ctx.lineTo(tx, groundY - 33); ctx.fill();
+    ctx.fillStyle = "#000"; ctx.fillText("Target " + target + " m", tx + 4, groundY - 50);
+  }
+
+  // puddles from earlier launches
+  puddles.forEach(function (p) {
+    var px = tip().x + p.x * sc;
+    ctx.fillStyle = "rgba(60,140,230,0.55)";
+    ctx.beginPath(); ctx.ellipse(px, groundY + 3, p.r, p.r * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#000"; ctx.font = "12px Arial";
+    ctx.fillText(p.x.toFixed(2) + " m", px - 18, groundY + 40);
+  });
+
+  // dashed predicted path
+  if (haveKM() && dx > 0 && state !== "splash") {
+    var v = launchSpeed(), tf = 2 * v * Math.sin(rad(theta)) / g;
+    ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (var i = 0; i <= 60; i++) {
+      var tt = tf * i / 60;
+      var p = toScreen(v * Math.cos(rad(theta)) * tt, v * Math.sin(rad(theta)) * tt - 0.5 * g * tt * tt, sc, R);
+      if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+}
+
+function draw() {
+  var sc = shot ? shot.sc : fieldScale();
+  var R = shot ? shot.R : (haveKM() ? Math.max(rangeOf(launchSpeed(), theta), 0.01) : 10);
+  drawField(sc, R);
+  drawLauncher();
+
+  // balloon in the air
+  if (state === "flight") {
+    var x = shot.v * Math.cos(rad(theta)) * t;
+    var y = shot.v * Math.sin(rad(theta)) * t - 0.5 * g * t * t;
+    var p = toScreen(x, y, sc, R);
+    drawBalloon(p.x, p.y - 8);
+  }
+
+  // splash drops and balloon pieces
+  drops.forEach(function (d) { ctx.fillStyle = "rgba(70,150,240," + d.a + ")"; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill(); });
+  pieces.forEach(function (c) {
+    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a);
+    ctx.strokeStyle = "#e8394a"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, 4, 0, 1.5); ctx.stroke(); ctx.restore();
+  });
+}
+
+// ---------- animation ----------
+var last = performance.now();
+function loop(now) {
+  var dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+
+  if (state === "release") {
+    t += dt;
+    sledPull = dx * Math.cos(Math.min(t / 0.15, 1) * Math.PI / 2);
+    if (t >= 0.15) { state = "flight"; t = 0; sledPull = 0; }
+  } else if (state === "flight") {
+    t += dt;
+    if (t >= shot.tf) land();
+  } else if (state === "splash") {
+    t += dt;
+    if (t > 1.6) { state = "idle"; shot = null; sledPull = dx; setButtons(); }
+  }
+
+  drops.forEach(function (d) {
+    if (d.y < groundY) { d.vy += 900 * dt; d.x += d.vx * dt; d.y += d.vy * dt; } else { d.a -= dt; }
+  });
+  drops = drops.filter(function (d) { return d.a > 0; });
+  pieces.forEach(function (c) {
+    if (c.y < groundY) { c.vy += 700 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.a += 8 * dt; }
+  });
+
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function run() {
+  if (!haveKM()) { el("result").textContent = "Enter k and m first."; return; }
+  if (dx <= 0) { el("result").textContent = "Pull the sled back first."; return; }
+  var v = launchSpeed();
+  var R = rangeOf(v, theta);
+  shot = { v: v, R: R, tf: 2 * v * Math.sin(rad(theta)) / g, sc: fieldScale() };
+  drops = []; pieces = [];
+  state = "release"; t = 0;
+  el("result").textContent = "";
+  setButtons();
+}
+
+function land() {
+  state = "splash"; t = 0;
+  var x = tip().x + shot.R * shot.sc;
+  for (var i = 0; i < 50; i++) {
+    var a = -Math.PI * (0.1 + 0.8 * Math.random()), sp = 80 + Math.random() * 250;
+    drops.push({ x: x, y: groundY - 2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 1.5 + Math.random() * 2.5, a: 1 });
+  }
+  for (var j = 0; j < 6; j++) {
+    var b = -Math.PI * (0.2 + 0.6 * Math.random()), s = 60 + Math.random() * 150;
+    pieces.push({ x: x, y: groundY - 2, vx: Math.cos(b) * s, vy: Math.sin(b) * s, a: Math.random() * 6 });
+  }
+  puddles.push({ x: shot.R, r: 18 });
+  el("result").textContent = "Landed at " + shot.R.toFixed(2) + " m";
+}
+
+// ---------- inputs ----------
+function setButtons() {
+  var busy = state !== "idle";
+  el("run").disabled = busy || !haveKM();
+  el("load").disabled = busy || !haveKM();
+  el("run").textContent = haveKM() ? "Run" : "Enter k and m to run";
+}
+
+function update() {
+  if (state === "idle") sledPull = dx;
+  if (haveKM()) {
+    var v = launchSpeed();
+    el("numbers").innerHTML = "v<sub>0</sub> = " + v.toFixed(2) + " m/s &nbsp;&nbsp; R = " + rangeOf(v, theta).toFixed(2) +
+      " m &nbsp;&nbsp; air time = " + (2 * v * Math.sin(rad(theta)) / g).toFixed(2) + " s";
+  } else {
+    el("numbers").textContent = "";
+  }
+  updateTarget();
+  setButtons();
+}
+
+function setDx(v) {
+  dx = Math.min(2, Math.max(0, v));
+  el("dxRange").value = dx;
+  update();
+}
+function setTheta(v) {
+  theta = Math.min(80, Math.max(10, Math.round(v)));
+  el("thRange").value = theta; el("th").value = theta;
+  update();
+}
+
+el("k").oninput = function () { var v = parseFloat(this.value); k = v > 0 ? v : null; update(); };
+el("m").oninput = function () { var v = parseFloat(this.value); m = v > 0 ? v : null; update(); };
+el("dxRange").oninput = function () { setDx(parseFloat(this.value)); el("dx").value = dx.toFixed(2); };
+el("dx").oninput = function () { var v = parseFloat(this.value); if (!isNaN(v)) setDx(v); };
+el("thRange").oninput = function () { setTheta(parseFloat(this.value)); };
+el("th").onchange = function () { var v = parseFloat(this.value); if (!isNaN(v)) setTheta(v); };
+el("set45").onclick = function () { setTheta(45); };
+el("run").onclick = run;
+el("reset").onclick = function () { puddles = []; drops = []; pieces = []; el("result").textContent = ""; };
+
+// target calculator
+function updateTarget() {
+  var R = parseFloat(el("target").value);
+  if (!(R > 0)) { el("targetAns").textContent = ""; el("targetWork").textContent = ""; return; }
+  if (!haveKM()) { el("targetAns").textContent = "Enter k and m above."; el("targetWork").textContent = ""; return; }
+  var need = Math.sqrt(m * g * R / k);
+  el("targetAns").textContent = "Δx = " + need.toFixed(3) + " m";
+  el("targetWork").textContent = "Δx = √(mgR / k) = √((" + m + ")(9.8)(" + R + ") / " + k + ")" +
+    (need > 2 ? ". That is more than the 2 m max pullback." : "");
+}
+el("target").oninput = updateTarget;
+el("load").onclick = function () {
+  var R = parseFloat(el("target").value);
+  if (!(R > 0) || !haveKM()) return;
+  target = R;
+  setTheta(45);
+  setDx(Math.sqrt(m * g * R / k));
+  el("dx").value = dx.toFixed(2);
+};
+
+// find k
+var foundK = null;
+function updateFindK() {
+  var fdx = parseFloat(el("fdx").value), fth = parseFloat(el("fth").value);
+  var fm = parseFloat(el("fm").value), fr = parseFloat(el("fr").value);
+  if (!(fdx > 0 && fth > 0 && fth < 90 && fm > 0 && fr > 0)) {
+    foundK = null; el("kAns").textContent = ""; el("kWork").textContent = "Fill in all four boxes."; el("useK").disabled = true; return;
+  }
+  foundK = fm * g * fr / (fdx * fdx * 2 * Math.sin(rad(fth)) * Math.cos(rad(fth)));
+  el("kAns").textContent = "k = " + foundK.toFixed(2) + " N/m";
+  el("kWork").textContent = "k = mgR / ((Δx)² · 2 sin θ cos θ)" + (fth == 45 ? ", which at 45° is k = mgR / (Δx)²" : "");
+  el("useK").disabled = false;
+}
+["fdx", "fth", "fm", "fr"].forEach(function (id) { el(id).oninput = updateFindK; });
+el("useK").onclick = function () {
+  if (!foundK) return;
+  k = Math.round(foundK * 100) / 100; el("k").value = k;
+  if (!m) { m = parseFloat(el("fm").value); el("m").value = m; }
+  update();
+};
+
+// drag the sled with the mouse
+function mousePos(e) {
+  var r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+}
+function sledFromMouse(p) {
+  var d = railDir(), f = railPoint(0);
+  var s = (p.x - f.x) * d.x + (p.y - f.y) * d.y;   // distance along the rail
+  setDx(Math.round((restS - s) / pxPerMeter * 100) / 100);
+  el("dx").value = dx.toFixed(2);
+}
+canvas.onmousedown = function (e) {
+  if (state !== "idle") return;
+  var p = mousePos(e), s = railPoint(restS - dx * pxPerMeter);
+  if (Math.hypot(p.x - s.x, p.y - s.y) < 30) { dragging = true; sledFromMouse(p); }
+};
+canvas.onmousemove = function (e) {
+  var p = mousePos(e);
+  if (dragging) { sledFromMouse(p); return; }
+  var s = railPoint(restS - dx * pxPerMeter);
+  canvas.style.cursor = state === "idle" && Math.hypot(p.x - s.x, p.y - s.y) < 30 ? "grab" : "default";
+};
+window.onmouseup = function () { dragging = false; };
+
+update();
+updateFindK();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
